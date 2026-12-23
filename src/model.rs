@@ -10,7 +10,7 @@ pub struct Paste {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreatePaste {
     pub content: String,
-    pub expires_after: Option<u32>, // seconds, default: 1d
+    pub expires_after: Option<u64>, // seconds, default: 1d, max: 7d
     pub max_reads: Option<u32>,
 }
 

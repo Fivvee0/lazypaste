@@ -15,6 +15,12 @@ const MAX_SIZE: u64 = 256 * 1024; // 256KB
 const RATELIMIT: usize = 10; // 10reg/min
 const SERVER_BIND: &str = "0.0.0.0:8443";
 const DB_PATH: &str = "lazypaste.redb";
+const PASTE_ID_LEN: usize = 8;
+
+const DEFAULT_TTL_SECS: u64 = 1 * 24 * 60 * 60; // 1d
+const MAX_TTL_SECS: u64 = 7 * 24 * 60 * 60; // 7d
+
+const CACHE_SIZE: usize = 4 * 1024 * 1024 * 1024; // 4gb cache
 
 #[derive(RustEmbed)]
 #[folder = "static"]
@@ -40,7 +46,9 @@ async fn main() -> anyhow::Result<()> {
     let tcp_listener = TcpListener::new(SERVER_BIND).rustls(tls_config.clone());
     let quinn_listener = QuinnListener::new(tls_config.clone().build_quinn_config()?, SERVER_BIND);
     let acceptor = tcp_listener.join(quinn_listener).bind().await;
-    Server::new(acceptor).serve(route::router()).await;
+    Server::new(acceptor)
+        .serve(route::router().hoop(affix_state::inject(db.clone())))
+        .await;
 
     Ok(())
 }

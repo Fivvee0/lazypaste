@@ -10,7 +10,9 @@ use tracing::*;
 const PASTES_TABLE: TableDefinition<&str, &[u8]> = TableDefinition::new("pastes");
 
 pub fn init_db(path: PathBuf) -> anyhow::Result<Arc<Database>> {
-    let db = Database::create(path)?;
+    let db = Database::builder()
+        .set_cache_size(crate::CACHE_SIZE)
+        .create(path)?;
     let write_db = db.begin_write()?;
     {
         write_db.open_table(PASTES_TABLE)?;
