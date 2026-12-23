@@ -1,0 +1,71 @@
+<!-- AI written -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lazypaste — preview</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a href="/">lazy<span>paste</span></a>
+            <button type="button" class="secondary" onclick="window.location.href='/'">+ New paste</button>
+        </header>
+
+        <div class="toolbar">
+            <span id="paste-id" class="meta"></span>
+            <button type="button" id="copy-btn" class="secondary" disabled>Copy content</button>
+        </div>
+
+        <pre id="output">Loading</pre>
+        <div id="status" class="status"></div>
+    </div>
+
+    <script>
+        const outputEl = document.getElementById("output");
+        const statusEl = document.getElementById("status");
+        const copyBtn = document.getElementById("copy-btn");
+        const pasteIdEl = document.getElementById("paste-id");
+
+        const parts = window.location.pathname.split("/").filter(Boolean);
+        const id = parts[parts.length - 1];
+        pasteIdEl.textContent = `ID: ${id}`;
+        document.title = `lazypaste — ${id}`;
+
+        async function loadPaste() {
+            try {
+                const res = await fetch(`/api/v1/${encodeURIComponent(id)}`);
+                if (!res.ok) {
+                    const msg = await res.text();
+                    outputEl.style.display = "none";
+                    statusEl.textContent = msg || "Paste not found or expired";
+                    return;
+                }
+
+                const text = await res.text();
+                outputEl.textContent = text;
+                copyBtn.disabled = false;
+            } catch (err) {
+                outputEl.style.display = "none";
+                statusEl.textContent = "Can't connect to server";
+            }
+        }
+
+        copyBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(outputEl.textContent);
+                const prev = copyBtn.textContent;
+                copyBtn.textContent = "Copied!";
+                setTimeout(() => (copyBtn.textContent = prev), 1500);
+            } catch {
+                statusEl.textContent = "Couldn't copy";
+            }
+        });
+
+        loadPaste();
+    </script>
+</body>
+</html>

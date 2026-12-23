@@ -1,0 +1,131 @@
+<!-- AI written -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lazypaste</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a href="/">lazy<span>paste</span></a>
+        </header>
+
+        <form id="paste-form">
+            <textarea
+                id="content"
+                placeholder="Paste text here"
+                required
+                autofocus
+            ></textarea>
+
+            <div class="controls">
+                <div class="field">
+                    <label for="expires">Expires after</label>
+                    <select id="expires">
+                        <option value="600">10 m</option>
+                        <option value="3600">1 h</option>
+                        <option value="86400" selected>1 d</option>
+                        <option value="259200">3 d</option>
+                        <option value="604800">7 d</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="max-reads">Maximum reads (Optional)</label>
+                    <input
+                        type="number"
+                        id="max-reads"
+                        min="1"
+                        placeholder="No limit"
+                    >
+                </div>
+
+                <div class="spacer"></div>
+
+                <button type="submit" id="submit-btn">Create paste</button>
+            </div>
+
+            <div id="status" class="status"></div>
+        </form>
+    </div>
+
+    <script>
+        const form = document.getElementById("paste-form");
+        const contentEl = document.getElementById("content");
+        const expiresEl = document.getElementById("expires");
+        const maxReadsEl = document.getElementById("max-reads");
+        const submitBtn = document.getElementById("submit-btn");
+        const statusEl = document.getElementById("status");
+
+        contentEl.addEventListener("keydown", (e) => {
+            if (e.key === "Tab") {
+                e.preventDefault();
+                const start = contentEl.selectionStart;
+                const end = contentEl.selectionEnd;
+                contentEl.value =
+                    contentEl.value.substring(0, start) +
+                    "    " +
+                    contentEl.value.substring(end);
+                contentEl.selectionStart = contentEl.selectionEnd = start + 4;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                form.requestSubmit();
+            }
+        });
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            statusEl.textContent = "";
+            submitBtn.disabled = true;
+
+            const maxReadsVal = maxReadsEl.value.trim();
+            const payload = {
+                content: contentEl.value,
+                expires_after: Number(expiresEl.value),
+                max_reads: maxReadsVal ? Number(maxReadsVal) : null,
+            };
+
+            try {
+                const res = await fetch("/api/v1/create", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(errText || `Server error (${res.status})`);
+                }
+
+                const data = await res.json();
+                const fullUrl = `${window.location.origin}${data.url_pretty}`;
+
+                if (payload.max_reads) {
+                    statusEl.className = "status ok";
+                    statusEl.innerHTML = `
+                        Created paste with maximum reads (${payload.max_reads}):
+                        <strong id="created-url"></strong>
+                        <button type="button" id="copy-link-btn" class="secondary" style="margin-left: 8px; padding: 4px 10px;">Copy link</button>
+                    `;
+                    document.getElementById("created-url").textContent = fullUrl;
+                    document.getElementById("copy-link-btn").addEventListener("click", async () => {
+                        await navigator.clipboard.writeText(fullUrl);
+                        document.getElementById("copy-link-btn").textContent = "Copied!";
+                    });
+                    contentEl.value = "";
+                    submitBtn.disabled = false;
+                } else {
+                    window.location.href = data.url_pretty;
+                }
+            } catch (err) {
+                statusEl.textContent = err.message;
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

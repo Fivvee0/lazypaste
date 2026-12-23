@@ -105,6 +105,7 @@ pub fn reap(db: &Database) -> anyhow::Result<()> {
         for id in &to_delete {
             table.remove(id.as_str())?;
         }
+        trace!("reaped {} pastes", to_delete.len());
     }
 
     write_db.commit()?;

@@ -2,6 +2,8 @@ use crate::db;
 use crate::model::{CreatePasteResponse, Paste};
 use redb::Database;
 use salvo::Router;
+use salvo::http::HeaderValue;
+use salvo::http::header::CONTENT_TYPE;
 use salvo::rate_limiter::{BasicQuota, FixedGuard, MokaStore, RemoteIpIssuer};
 use salvo::{prelude::*, rate_limiter, size_limiter};
 use std::sync::Arc;
@@ -18,6 +20,7 @@ use crate::model::CreatePaste;
 pub fn router() -> Router {
     Router::new()
         .get(create_paste_pretty)
+        .push(Router::with_path("static/style.css").get(style_css))
         .push(
             Router::with_path("api/v1")
                 .push(
@@ -45,15 +48,33 @@ pub fn router() -> Router {
         .push(Router::with_path("q/{id}").get(output_pretty))
 }
 
-#[handler]
-async fn create_paste_pretty() -> &'static str {
-    "TODO: GET / "
+fn serve_asset(path: &str, content_type: &'static str, res: &mut Response) {
+    match crate::Assets::get(path) {
+        Some(file) => {
+            res.headers_mut()
+                .insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
+            res.write_body(file.data.into_owned()).ok();
+        }
+        None => {
+            res.status_code(StatusCode::NOT_FOUND);
+            res.render("Asset not found");
+        }
+    }
 }
 
 #[handler]
-async fn output_pretty(req: &mut Request) -> String {
-    let id = req.param::<String>("id").unwrap_or_default();
-    format!("TODO: GET /q/{}", id)
+async fn create_paste_pretty(res: &mut Response) {
+    serve_asset("index.html", "text/html; charset=utf-8", res);
+}
+
+#[handler]
+async fn output_pretty(res: &mut Response) {
+    serve_asset("object.html", "text/html; charset=utf-8", res);
+}
+
+#[handler]
+async fn style_css(res: &mut Response) {
+    serve_asset("style.css", "text/css; charset=utf-8", res);
 }
 
 #[handler]

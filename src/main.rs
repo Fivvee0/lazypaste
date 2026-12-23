@@ -18,10 +18,12 @@ const SERVER_BIND: &str = "0.0.0.0:8443";
 const DB_PATH: &str = "lazypaste.redb";
 const PASTE_ID_LEN: usize = 8;
 
-const DEFAULT_TTL_SECS: u64 = 1 * 24 * 60 * 60; // 1d
+const DEFAULT_TTL_SECS: u64 = 24 * 60 * 60; // 1d
 const MAX_TTL_SECS: u64 = 7 * 24 * 60 * 60; // 7d
 
 const CACHE_SIZE: usize = 4 * 1024 * 1024 * 1024; // 4gb cache
+
+const REAP_DELAY: u64 = 60; // 60s
 
 #[derive(RustEmbed)]
 #[folder = "static"]
@@ -46,7 +48,7 @@ async fn main() -> anyhow::Result<()> {
 
     let reap_db = db.clone();
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(600));
+        let mut interval = tokio::time::interval(Duration::from_secs(REAP_DELAY));
         loop {
             interval.tick().await;
             let db_clone = reap_db.clone();
