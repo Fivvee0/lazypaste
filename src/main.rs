@@ -8,6 +8,7 @@ use salvo::conn::TcpListener;
 use salvo::conn::rustls::{Keycert, RustlsConfig};
 use salvo::prelude::*;
 use std::env;
+use std::time::Duration;
 use tracing::*;
 use tracing_subscriber::fmt;
 
@@ -42,6 +43,18 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let db = db::init_db(DB_PATH.into())?;
+
+    let reap_db = db.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(600));
+        loop {
+            interval.tick().await;
+            let db_clone = reap_db.clone();
+            if let Err(e) = tokio::task::spawn_blocking(move || db::reap(&db_clone)).await {
+                error!("Reap task panicked: {e}");
+            }
+        }
+    });
 
     let tcp_listener = TcpListener::new(SERVER_BIND).rustls(tls_config.clone());
     let quinn_listener = QuinnListener::new(tls_config.clone().build_quinn_config()?, SERVER_BIND);
