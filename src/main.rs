@@ -2,19 +2,19 @@ mod db;
 mod model;
 mod route;
 
-use std::env;
-
 use anyhow::Context;
 use rust_embed::RustEmbed;
 use salvo::conn::TcpListener;
 use salvo::conn::rustls::{Keycert, RustlsConfig};
 use salvo::prelude::*;
+use std::env;
 use tracing::*;
 use tracing_subscriber::fmt;
 
 const MAX_SIZE: u64 = 256 * 1024; // 256KB
 const RATELIMIT: usize = 10; // 10reg/min
 const SERVER_BIND: &str = "0.0.0.0:8443";
+const DB_PATH: &str = "lazypaste.redb";
 
 #[derive(RustEmbed)]
 #[folder = "static"]
@@ -34,6 +34,8 @@ async fn main() -> anyhow::Result<()> {
             .key_from_path(tls_key_path)
             .context("can't find tls/key.pem")?,
     );
+
+    let db = db::init_db(DB_PATH.into())?;
 
     let tcp_listener = TcpListener::new(SERVER_BIND).rustls(tls_config.clone());
     let quinn_listener = QuinnListener::new(tls_config.clone().build_quinn_config()?, SERVER_BIND);
