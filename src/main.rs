@@ -1,21 +1,44 @@
-// Endpoints:
-// POST /api/v1/create [max_size: 256KB, limit: 10/min, max_ttl: 7d]
-// GET /api/v1/{id} [output_raw]
-// GET /q/{id} [output_pretty]
-// GET / [create_paste_pretty]
-
 mod db;
 mod model;
 mod route;
 
+use std::env;
+
+use anyhow::Context;
+use rust_embed::RustEmbed;
+use salvo::conn::TcpListener;
+use salvo::conn::rustls::{Keycert, RustlsConfig};
+use salvo::prelude::*;
 use tracing::*;
 use tracing_subscriber::fmt;
+
+const MAX_SIZE: u64 = 256 * 1024; // 256KB
+const RATELIMIT: usize = 10; // 10reg/min
+const SERVER_BIND: &str = "0.0.0.0:8443";
+
+#[derive(RustEmbed)]
+#[folder = "static"]
+struct Assets;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     fmt::init();
 
-    info!("Hello");
+    let tls_cert_path = env::var("TLS_CERT").unwrap_or("tls/cert.pem".into());
+    let tls_key_path = env::var("TLS_KEY").unwrap_or("tls/key.pem".into());
+
+    let tls_config = RustlsConfig::new(
+        Keycert::new()
+            .cert_from_path(tls_cert_path)
+            .context("can't find tls/cert.pem")?
+            .key_from_path(tls_key_path)
+            .context("can't find tls/key.pem")?,
+    );
+
+    let tcp_listener = TcpListener::new(SERVER_BIND).rustls(tls_config.clone());
+    let quinn_listener = QuinnListener::new(tls_config.clone().build_quinn_config()?, SERVER_BIND);
+    let acceptor = tcp_listener.join(quinn_listener).bind().await;
+    Server::new(acceptor).serve(route::router()).await;
 
     Ok(())
 }
