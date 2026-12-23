@@ -1,5 +1,5 @@
 use crate::model::Paste;
-use redb::{Database, ReadableTable, TableDefinition};
+use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition};
 use std::{
     path::PathBuf,
     sync::Arc,
@@ -27,6 +27,17 @@ pub fn now_unix() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
+}
+
+pub fn gen_unique(db: &Database) -> anyhow::Result<String> {
+    let read_db = db.begin_read()?;
+    let table = read_db.open_table(PASTES_TABLE)?;
+    loop {
+        let id = nanoid::nanoid!(crate::PASTE_ID_LEN);
+        if table.get(id.as_str())?.is_none() {
+            return Ok(id);
+        }
+    }
 }
 
 pub fn save(db: &Database, id: &str, paste: &Paste) -> anyhow::Result<()> {

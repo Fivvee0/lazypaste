@@ -125,7 +125,7 @@ async fn create_paste(
         .map_err(|_| anyhow::anyhow!("Database missing in Depot"))?
         .clone();
 
-    let id = nanoid::nanoid!(crate::PASTE_ID_LEN);
+    let id = db::gen_unique(&db)?;
     let id_clone = id.clone();
 
     tokio::task::spawn_blocking(move || db::save(&db, &id_clone, &paste)).await??;
