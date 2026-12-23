@@ -27,7 +27,16 @@ pub fn router() -> Router {
                         ))
                         .post(create_paste),
                 )
-                .push(Router::with_path("{id}").get(output_raw)),
+                .push(
+                    Router::with_path("{id}")
+                        .hoop(rate_limiter::RateLimiter::new(
+                            FixedGuard::new(),
+                            MokaStore::new(),
+                            RemoteIpIssuer,
+                            BasicQuota::per_minute(crate::RATELIMIT),
+                        ))
+                        .get(output_raw),
+                ),
         )
         .push(Router::with_path("q/{id}").get(output_pretty))
 }
